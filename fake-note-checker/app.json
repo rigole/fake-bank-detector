@@ -29,7 +29,14 @@
     },
     "plugins": [
       "expo-router",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Fake Note Checker utilise la caméra pour photographier le billet à vérifier.",
+          "recordAudioAndroid": false
+        }
+      ]
     ]
   }
 }

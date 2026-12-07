@@ -4,15 +4,17 @@ import { colors, radius } from '../../constants/theme';
 const OUTER_SIZE = 78;
 const INNER_SIZE = 62;
 
-type Props = { onPress: () => void };
+type Props = { onPress: () => void; disabled?: boolean };
 
-export default function CaptureButton({ onPress }: Props) {
+export default function CaptureButton({ onPress, disabled = false }: Props) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel="Prendre la photo du billet"
-      style={({ pressed }) => [styles.outer, pressed && styles.pressed]}
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [styles.outer, pressed && styles.pressed, disabled && styles.disabled]}
     >
       <View style={styles.inner} />
     </Pressable>
@@ -36,4 +38,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   pressed: { transform: [{ scale: 0.94 }] },
+  disabled: { opacity: 0.5 },
 });

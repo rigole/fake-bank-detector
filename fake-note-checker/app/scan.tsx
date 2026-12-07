@@ -1,12 +1,15 @@
-import { useState } from 'react';
+import { useCallback } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
+import { CameraView } from 'expo-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import GlassIconButton from '../components/GlassIconButton';
 import GlassPill from '../components/GlassPill';
-import CameraPlaceholder from '../components/scan/CameraPlaceholder';
 import ScanFrame from '../components/scan/ScanFrame';
 import CaptureButton from '../components/scan/CaptureButton';
+import CameraPermissionPrompt from '../components/scan/CameraPermissionPrompt';
+import Toast from '../components/Toast';
+import { useScanCamera } from '../hooks/useScanCamera';
 import { colors, spacing } from '../constants/theme';
 import type { ScanVerdict } from '../types/scan';
 
@@ -14,15 +17,25 @@ import type { ScanVerdict } from '../types/scan';
 const NOTE_RATIO = 0.5;
 // Taille du bouton galerie, reprise par l'espace vide qui centre le bouton de capture
 const SIDE_BUTTON_SIZE = 52;
+// Hauteur du bouton de capture, pour placer le toast juste au-dessus
+const CAPTURE_BUTTON_SIZE = 78;
 
-// Résultat factice transmis à /result tant que le modèle IA n'existe pas
+// Verdict factice transmis à /result avec la photo, tant que le modèle IA n'existe pas
 const MOCK_VERDICT: ScanVerdict = 'authentic';
 const MOCK_DENOMINATION = 10000;
 
 export default function ScanScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const [flashOn, setFlashOn] = useState(false);
+
+  const handleCaptured = useCallback((uri: string) => {
+    router.push({
+      pathname: '/result',
+      params: { uri, verdict: MOCK_VERDICT, denomination: String(MOCK_DENOMINATION) },
+    });
+  }, []);
+
+  const camera = useScanCamera(handleCaptured);
 
   const frameWidth = width - spacing.xl * 2;
   const frameHeight = frameWidth * NOTE_RATIO;
@@ -32,43 +45,60 @@ export default function ScanScreen() {
     else router.replace('/');
   };
 
-  // La caméra n'est pas branchée : la capture ouvre directement un résultat factice.
-  // replace : le retour depuis le résultat ramène à l'accueil, pas à la caméra
-  const handleCapture = () =>
-    router.replace({
-      pathname: '/result',
-      params: { verdict: MOCK_VERDICT, denomination: String(MOCK_DENOMINATION) },
-    });
-
   return (
     <View style={styles.container}>
-      <CameraPlaceholder />
+      {camera.status === 'granted' && camera.active && (
+        <CameraView
+          ref={camera.cameraRef}
+          style={StyleSheet.absoluteFill}
+          facing="back"
+          enableTorch={camera.torch}
+          onCameraReady={camera.onCameraReady}
+        />
+      )}
 
       <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
         <GlassIconButton icon="close" accessibilityLabel="Fermer" onPress={handleClose} />
-        <GlassIconButton
-          icon={flashOn ? 'flash' : 'flash-off'}
-          accessibilityLabel={flashOn ? 'Éteindre le flash' : 'Allumer le flash'}
-          onPress={() => setFlashOn((on) => !on)}
-        />
+        {camera.status === 'granted' && (
+          <GlassIconButton
+            icon={camera.torch ? 'flash' : 'flash-off'}
+            accessibilityLabel={camera.torch ? 'Éteindre le flash' : 'Allumer le flash'}
+            onPress={camera.toggleTorch}
+          />
+        )}
       </View>
 
-      <View style={styles.center}>
-        <GlassPill label="Cadre le billet en entier" icon="scan-outline" />
-        <ScanFrame width={frameWidth} height={frameHeight} />
-        <GlassPill label="Bonne lumière, billet net" icon="checkmark-circle" iconColor={colors.accent} />
-      </View>
+      {camera.status === 'denied' && <CameraPermissionPrompt onRequest={camera.requestAccess} />}
 
-      <View style={[styles.bottomBar, { paddingBottom: insets.bottom + spacing.lg }]}>
-        <GlassIconButton
-          icon="images-outline"
-          accessibilityLabel="Ouvrir la galerie"
-          size={SIDE_BUTTON_SIZE}
-          disabled
-        />
-        <CaptureButton onPress={handleCapture} />
-        <View style={styles.bottomSpacer} />
-      </View>
+      {camera.status === 'granted' && (
+        <>
+          <View style={styles.center}>
+            <GlassPill label="Cadre le billet en entier" icon="scan-outline" />
+            <ScanFrame width={frameWidth} height={frameHeight} />
+            <GlassPill label="Billet à plat, bien éclairé" icon="sunny-outline" />
+          </View>
+
+          <View style={[styles.bottomBar, { paddingBottom: insets.bottom + spacing.lg }]}>
+            <GlassIconButton
+              icon="images-outline"
+              accessibilityLabel="Ouvrir la galerie"
+              size={SIDE_BUTTON_SIZE}
+              disabled
+            />
+            <CaptureButton
+              onPress={camera.capture}
+              disabled={camera.capturing || !camera.ready}
+            />
+            <View style={styles.bottomSpacer} />
+          </View>
+        </>
+      )}
+
+      <Toast
+        message={camera.captureError}
+        onHide={camera.clearCaptureError}
+        bottomOffset={insets.bottom + spacing.lg + CAPTURE_BUTTON_SIZE + spacing.md}
+      />
     </View>
   );
 }

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,11 +11,11 @@ import VerdictBadge from '../components/result/VerdictBadge';
 import CheckTile from '../components/result/CheckTile';
 import { getMockResult } from '../data/mockResults';
 import { VERDICT_STYLES } from '../constants/verdict';
-import { colors, fontSize, fonts, spacing } from '../constants/theme';
+import { colors, fontSize, fonts, radius, spacing } from '../constants/theme';
 import { formatFcfa } from '../utils/format';
 import { isScanVerdict } from '../types/scan';
 
-type Params = { verdict?: string; denomination?: string };
+type Params = { verdict?: string; denomination?: string; uri?: string };
 
 export default function ResultScreen() {
   const insets = useSafeAreaInsets();
@@ -29,10 +29,16 @@ export default function ResultScreen() {
   }, [params.verdict, params.denomination]);
 
   const verdictStyle = VERDICT_STYLES[result.verdict];
+  // photo prise sur l'écran de scan ; absente si on arrive ici autrement
+  const photoUri = typeof params.uri === 'string' && params.uri.length > 0 ? params.uri : null;
 
-  const handleClose = () => {
+  // Le scan reste dans la pile sous le résultat (index → scan → result) :
+  // la croix revient directement à l'accueil, « Nouveau scan » revient au scan existant
+  const handleClose = () => router.dismissTo('/');
+
+  const handleNewScan = () => {
     if (router.canGoBack()) router.back();
-    else router.replace('/');
+    else router.replace('/scan');
   };
 
   return (
@@ -48,6 +54,15 @@ export default function ResultScreen() {
           <Text style={styles.title}>Résultat</Text>
           <View style={styles.topBarSpacer} />
         </View>
+
+        {photoUri !== null && (
+          <Image
+            source={{ uri: photoUri }}
+            style={styles.photo}
+            resizeMode="cover"
+            accessibilityLabel="Photo du billet scanné"
+          />
+        )}
 
         <ScoreRing score={result.score} color={verdictStyle.color} />
         <View style={styles.verdictBlock}>
@@ -71,7 +86,7 @@ export default function ResultScreen() {
             Résultat indicatif. Vérifie aussi les éléments de sécurité du billet.
           </Text>
         </View>
-        <PrimaryButton label="Nouveau scan" icon="scan-outline" onPress={() => router.replace('/scan')} />
+        <PrimaryButton label="Nouveau scan" icon="scan-outline" onPress={handleNewScan} />
       </View>
     </View>
   );
@@ -83,6 +98,15 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   topBarSpacer: { width: 44 },
   title: { color: colors.text, fontSize: fontSize.lg, fontFamily: fonts.semibold },
+  // miniature au format billet (2:1), centrée sur la zone du cadre
+  photo: {
+    width: 200,
+    height: 100,
+    alignSelf: 'center',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.glassBorder,
+  },
   verdictBlock: { alignItems: 'center', gap: spacing.sm },
   denomination: { color: colors.textSoft, fontSize: fontSize.md, fontFamily: fonts.regular },
   checksGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },

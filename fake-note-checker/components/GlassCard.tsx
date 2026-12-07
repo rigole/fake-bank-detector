@@ -15,7 +15,6 @@ export default function GlassCard({ strong = false, style, children }: Props) {
       <BlurView
         intensity={25}
         tint="dark"
-        experimentalBlurMethod="dimezisBlurView"
         style={StyleSheet.absoluteFill}
       />
       {/* couche 2 : teinte translucide */}
